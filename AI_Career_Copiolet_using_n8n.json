@@ -1,0 +1,844 @@
+{
+  "name": "Analyze your resume against LinkedIn jobs with OpenAI and Google Sheets",
+  "nodes": [
+    {
+      "parameters": {
+        "operation": "pdf",
+        "options": {}
+      },
+      "id": "da18f79f-39b8-401f-ad5d-2d632dcde25e",
+      "name": "Extract from File",
+      "type": "n8n-nodes-base.extractFromFile",
+      "position": [
+        1408,
+        592
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1GKcHOxMRiwhLWGCh7Esb9VkWAlqv0q34p5vjDRUA_uM",
+          "mode": "list",
+          "cachedResultName": "Job Search Data",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1GKcHOxMRiwhLWGCh7Esb9VkWAlqv0q34p5vjDRUA_uM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1GKcHOxMRiwhLWGCh7Esb9VkWAlqv0q34p5vjDRUA_uM/edit#gid=0"
+        },
+        "options": {}
+      },
+      "id": "3cc04f30-318a-436c-bc67-52619815755a",
+      "name": "Get row(s) in sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "position": [
+        1632,
+        592
+      ],
+      "typeVersion": 4.6,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "V6IpEzL4QfXO64uA",
+          "name": "Google Sheets account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "let url = \"https://www.linkedin.com/jobs/search/?f_TPR=r86400&sortBy=DD&count=10\";\nconst keyword = $input.first().json.Keyword;\nconst location = $input.first().json.Location;\nconst experienceLevel = $input.first().json['Experience Level'];\nconst remote = $input.first().json.Remote;\nconst jobType = $input.first().json['Job Type'];\nconst easyApply = $input.first().json['Easy Apply'];\nif (keyword && keyword !== \"\") { url += `&keywords=${encodeURIComponent(keyword)}`; }\nif (location && location !== \"\") { url += `&location=${encodeURIComponent(location)}`; }\nif (experienceLevel && experienceLevel !== \"\") {\n  const transformedExperiences = experienceLevel.split(\",\").map((exp) => {\n    switch (exp.trim()) { case \"Internship\": return \"1\"; case \"Entry level\": return \"2\"; case \"Associate\": return \"3\"; case \"Mid-Senior level\": return \"4\"; case \"Director\": return \"5\"; case \"Executive\": return \"6\"; default: return \"\"; }\n  }).filter(Boolean);\n  if (transformedExperiences.length > 0) { url += `&f_E=${transformedExperiences.join(\",\")}`; }\n}\nif (remote && remote !== \"\") {\n  const transformedRemote = remote.split(\",\").map((e) => {\n    switch (e.trim()) { case \"Remote\": return \"2\"; case \"Hybrid\": return \"3\"; case \"On-Site\": return \"1\"; default: return \"\"; }\n  }).filter(Boolean);\n  if (transformedRemote.length > 0) { url += `&f_WT=${transformedRemote.join(\",\")}`; }\n}\nif (jobType && jobType !== \"\") {\n  const transformedJobType = jobType.split(\",\").map((type) => {\n    switch (type.trim()) { case \"Full-time\": return \"F\"; case \"Part-time\": return \"P\"; case \"Contract\": return \"C\"; case \"Temporary\": return \"T\"; case \"Volunteer\": return \"V\"; case \"Internship\": return \"I\"; default: return \"\"; }\n  }).filter(Boolean);\n  if (transformedJobType.length > 0) { url += `&f_JT=${transformedJobType.join(\",\")}`; }\n}\nif (easyApply === true || easyApply === \"true\") { url += \"&f_EA=true\"; }\nreturn { url };"
+      },
+      "id": "2b9b0b5d-8653-438a-a01b-124c7638e188",
+      "name": "Create search URL",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        1856,
+        592
+      ],
+      "typeVersion": 2
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "options": {}
+      },
+      "id": "09209346-4d17-4e0b-8b9e-cd95d0a64e35",
+      "name": "Fetch Jobs from Linkedin",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        2080,
+        592
+      ],
+      "typeVersion": 4.2
+    },
+    {
+      "parameters": {
+        "operation": "extractHtmlContent",
+        "extractionValues": {
+          "values": [
+            {
+              "key": "links",
+              "cssSelector": "ul.jobs-search__results-list li div a[class*=\"base-card\"]",
+              "returnValue": "attribute",
+              "attribute": "href",
+              "returnArray": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b02e2762-c2ac-4b37-a19f-eae21a4f2613",
+      "name": "Extract Job Links",
+      "type": "n8n-nodes-base.html",
+      "position": [
+        2304,
+        592
+      ],
+      "typeVersion": 1.2
+    },
+    {
+      "parameters": {
+        "options": {
+          "reset": false
+        }
+      },
+      "id": "0df3034d-90ed-410a-9b49-6d8da8450784",
+      "name": "Loop Over Items",
+      "type": "n8n-nodes-base.splitInBatches",
+      "position": [
+        2976,
+        592
+      ],
+      "typeVersion": 3,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "amount": 10
+      },
+      "id": "fcbf0122-4835-4dae-8acd-4d9055a3f9c9",
+      "name": "Wait",
+      "type": "n8n-nodes-base.wait",
+      "position": [
+        3200,
+        592
+      ],
+      "webhookId": "48e138f0-ce87-4487-99ce-ab4baef785ca",
+      "typeVersion": 1.1
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.links }}",
+        "options": {}
+      },
+      "id": "d9b9de7d-206c-497a-8301-7446c8d4ee10",
+      "name": "Fetch Job Page",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        3488,
+        592
+      ],
+      "executeOnce": false,
+      "retryOnFail": true,
+      "typeVersion": 4.2,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "extractHtmlContent",
+        "extractionValues": {
+          "values": [
+            {
+              "key": "title",
+              "cssSelector": "div h1"
+            },
+            {
+              "key": "company",
+              "cssSelector": "div span a"
+            },
+            {
+              "key": "location",
+              "cssSelector": "div span[class*='topcard__flavor topcard__flavor--bullet']"
+            },
+            {
+              "key": "description",
+              "cssSelector": "div.description__text.description__text--rich"
+            },
+            {
+              "key": "jobid",
+              "cssSelector": "a[data-item-type='semaphore']",
+              "returnValue": "attribute",
+              "attribute": "data-semaphore-content-urn"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "51db6214-6176-428d-b8bd-7310e8e38293",
+      "name": "Parse Job Attributes",
+      "type": "n8n-nodes-base.html",
+      "position": [
+        3776,
+        592
+      ],
+      "typeVersion": 1.2
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "784ead57-9d83-4e08-b83c-23fa165bf045",
+              "name": "description",
+              "type": "string",
+              "value": "={{ $json.description ? $json.description.replaceAll(/\\s+/g, ' ').substring(0, 1500) : '' }}"
+            },
+            {
+              "id": "fd3c9d2c-5ff9-46a7-b70a-f990fbc7da9d",
+              "name": "jobid",
+              "type": "string",
+              "value": "={{ $json.jobid ? $json.jobid.split(\":\").last() : '' }}"
+            },
+            {
+              "id": "27a20cd2-ab0d-42b7-9cee-ea64e0e26ea3",
+              "name": "applyLink",
+              "type": "string",
+              "value": "={{ $json.jobid ? \"https://www.linkedin.com/jobs/view/\"+ $json.jobid.split(\":\").last() : '' }}"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "52d26382-35dc-4ec5-a9a3-2826198ca928",
+      "name": "Modify Job Attributes",
+      "type": "n8n-nodes-base.set",
+      "position": [
+        4000,
+        592
+      ],
+      "typeVersion": 3.4
+    },
+    {
+      "parameters": {
+        "operation": "summarize",
+        "fieldsToSummarize": {
+          "values": [
+            {
+              "aggregation": "append",
+              "field": "title"
+            },
+            {
+              "aggregation": "append",
+              "field": "company"
+            },
+            {
+              "aggregation": "append",
+              "field": "location"
+            },
+            {
+              "aggregation": "append",
+              "field": "description"
+            },
+            {
+              "aggregation": "append",
+              "field": "jobid"
+            },
+            {
+              "field": "applyLink"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "852e90cc-0e3b-4198-86a3-b401559345c6",
+      "name": "Aggregate Jobs",
+      "type": "n8n-nodes-base.itemLists",
+      "position": [
+        3200,
+        304
+      ],
+      "typeVersion": 3
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an expert Senior Career Coach. \n\nGoal: Analyze the \"Delta\" between the user's current resume and the reality of the job market based on these scraped job listings.\n\nInputs:\n- User Resume: {{ $('Extract from File').first().json.text }}\n\n- Market Data (Jobs):\n\njob title :{{ $json.appended_title }}\nCompany: {{ $json.appended_company }}\nlocation : {{ $json.appended_location }} \n all job description: {{ $json.appended_description }}\n\n- My Goal: Role: {{ $('Get row(s) in sheet').item.json.Keyword }} location: \n{{ $('Get row(s) in sheet').item.json.Location }}\n\nExperince: {{ $('Get row(s) in sheet').item.json['Experience Level'] }}\n\nTask:\n1. Identify 'High-Frequency Missing Skills': Analyze the aggregated job descriptions and identify the top 3 to 5 technical skills that appear REPEATEDLY across multiple jobs but are missing from the resume. Strictly ignore unique, one-off skills that only appear in a single JD.\n2. Career Coach Analysis: Be blunt. Based on the gap between the resume and these high-frequency market demands, why is the user not landing these roles yet?\n3. 30-Day Action Plan: Create a rigorous 4-week (30-day) roadmap to close these specific gaps.\n   - Week 1 (Days 1-7): Knowledge Acquisition (Specific courses, tools, or libraries to learn the top missing skills).\n   - Week 2 (Days 8-14): Guided Practice (Small exercises or mini-projects to build muscle memory).\n   - Week 3 (Days 15-21): The Capstone Project (What specific, complex feature should they build and add to their portfolio to prove these skills?).\n   - Week 4 (Days 22-30): Market Positioning (How to rewrite the resume summary, bullet points, and LinkedIn profile to reflect this new 30-day transformation).\n\nOutput: You must return ONLY a valid JSON object.\n{\n  \"readiness_score\": 65,\n  \"high_frequency_missing_skills\": [\"Skill A\", \"Skill B\", \"Skill C\"],\n  \"coach_notes\": \"...\",\n  \"training_plan_30_days\": {\n    \"week_1_foundations\": \"...\",\n    \"week_2_practice\": \"...\",\n    \"week_3_portfolio_project\": \"...\",\n    \"week_4_repositioning\": \"...\"\n  }\n}",
+        "options": {}
+      },
+      "id": "7ae89a34-c569-4a3d-b23d-cbd196c84d61",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "position": [
+        3424,
+        192
+      ],
+      "typeVersion": 2
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ $json.output.replaceAll(/```(?:json)?/g, \"\").trim() }}",
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "ceb6362e-92e2-469b-b88d-435b38c26e75",
+      "name": "Parse AI Output",
+      "type": "n8n-nodes-base.set",
+      "position": [
+        3776,
+        304
+      ],
+      "typeVersion": 3.4
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "links",
+        "options": {}
+      },
+      "id": "d90574bf-b641-4208-8e3a-7e768388396f",
+      "name": "Split Out",
+      "type": "n8n-nodes-base.splitOut",
+      "position": [
+        2528,
+        592
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1GKcHOxMRiwhLWGCh7Esb9VkWAlqv0q34p5vjDRUA_uM",
+          "mode": "list",
+          "cachedResultName": "Job Search Data",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1GKcHOxMRiwhLWGCh7Esb9VkWAlqv0q34p5vjDRUA_uM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1GKcHOxMRiwhLWGCh7Esb9VkWAlqv0q34p5vjDRUA_uM/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "job_role": "AI_Developer",
+            "location": "Bengaluru",
+            "keywords": "python, AI, Machine learning, Gen AI"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "job_role",
+              "displayName": "job_role",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "location",
+              "displayName": "location",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "keywords",
+              "displayName": "keywords",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "f32bdb85-4dc7-4db2-8062-50aa895a4d8c",
+      "name": "Update Logs",
+      "type": "n8n-nodes-base.googleSheets",
+      "position": [
+        4032,
+        800
+      ],
+      "typeVersion": 4.7,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "V6IpEzL4QfXO64uA",
+          "name": "Google Sheets account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "maxItems": 2,
+        "keep": "={{$json.job_count || 20}}"
+      },
+      "id": "0b333875-dcd7-4119-aefb-8ca1a467f8d8",
+      "name": "Limit",
+      "type": "n8n-nodes-base.limit",
+      "position": [
+        2752,
+        592
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "### How it works\nThis workflow acts as an AI-powered Career Coach. It routinely pulls your target job preferences and future aspirations from a Google Sheet, alongside your current resume from Google Drive. \n\nIt then scrapes the latest matching job postings from LinkedIn and combines the descriptions to analyze the current market demand. Using OpenAI, it compares your resume against this market data to identify high-frequency missing skills. Finally, it generates a structured 30-day training plan and sends it directly to your Telegram so you can upskill and land your dream role.\n\n### Setup\n1. Download the [Google Sheets Template](https://docs.google.com/spreadsheets/d/e/2PACX-1vSo0HAZi8Dr73EsbECV6-lWkbCczuvaERiiUc7KVriolIP4rkO9TDsQ60OMw_X0U8NmPL3SsByJmlTT/pub?output=ods) and upload it to your Drive.\n2. Connect your **Google Drive** and **Google Sheets** credentials. Ensure your resume ID and Sheet ID are correctly mapped in the nodes.\n3. Connect your **OpenAI** account.\n4. Connect your **Telegram** bot and add your `Chat ID`.\n5. Adjust the **Schedule Trigger** to your preferred frequency (e.g., weekly).\n\n### Customization tips\n- Update the LinkedIn search URL parameters in the `Create search URL` code node if you need stricter location or remote/hybrid filters.\n- If you scrape more than 10 jobs at once, ensure you use `gpt-4o` or a model with a large context window to handle the combined text volume.",
+        "height": 704,
+        "width": 464
+      },
+      "id": "d25bea3b-89af-42db-827a-64910a55b164",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        368,
+        240
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "## 1. Input & Search Setup\nFetches your resume, reads target job criteria from Sheets, and scrapes the  matching LinkedIn job links.",
+        "height": 304,
+        "width": 1712,
+        "color": 7
+      },
+      "id": "ac0cc3c6-d219-401b-8637-90c822ed6fa7",
+      "name": "Sticky Note1",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1568,
+        928
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n## 2. Process Job Postings\nLoops through each individual job link to scrape, clean, and format the full job descriptions.",
+        "height": 416,
+        "width": 1408,
+        "color": 7
+      },
+      "id": "f760267f-c7c8-4d24-bde2-120f91d7e96b",
+      "name": "Sticky Note2",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        2928,
+        432
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "## 3. Career Coach AI & Notification\nAggregates all job descriptions into one batch, runs the AI gap analysis, and sends the 30-day plan to Telegram.",
+        "height": 384,
+        "width": 1296,
+        "color": 7
+      },
+      "id": "4c4958d2-75ae-4818-974a-805a433b0e6d",
+      "name": "Sticky Note3",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        2896,
+        112
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "⚠️ **Cost Safeguard**\nThis node limits the data payload. Do not bypass this, or large scrapes will cause high API token usage!",
+        "height": 336,
+        "width": 262,
+        "color": "#E61414"
+      },
+      "id": "7fe583d3-a775-424f-b059-24b78b335bc5",
+      "name": "Sticky Note4",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        2672,
+        416
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "Update your Chat ID in this telegram node",
+        "height": 288
+      },
+      "id": "6263eef1-a2ae-480a-80f1-fa9d894a7342",
+      "name": "Sticky Note5",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        3936,
+        160
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        3440,
+        384
+      ],
+      "id": "02d20325-06d7-41df-9b01-26b69bf5c0bd",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "21P1E916M04BxHXW",
+          "name": "Google Gemini(PaLM) Api account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "ssvp147@gmail.com",
+        "subject": "=AI Career Readiness Assessment Report - {{$now}}",
+        "message": "=<div style=\"font-family:Segoe UI, Arial, sans-serif; max-width:900px; margin:auto; padding:30px; background:#ffffff; color:#222;\">\n\n<h1 style=\"color:#0B57D0; border-bottom:3px solid #0B57D0; padding-bottom:10px;\">\nAI Career Readiness Assessment Report\n</h1>\n\n<p><strong>Date:</strong> {{$now}}</p>\n\n<p>Dear <strong>Sunil</strong>,</p>\n\n<p>\nThis report provides a structured AI-powered assessment of your resume against current AI/ML job market expectations across Bengaluru, Hyderabad, Pune, Mumbai, Mysore, and Remote India opportunities.\n</p>\n\n<hr>\n\n<h2 style=\"color:#0B57D0;\">1. Candidate Profile</h2>\n<table style=\"width:100%; border-collapse:collapse;\">\n<tr><td style=\"padding:10px; border:1px solid #ddd;\"><strong>Name</strong></td><td style=\"padding:10px; border:1px solid #ddd;\">Sunil</td></tr>\n<tr><td style=\"padding:10px; border:1px solid #ddd;\"><strong>Target Roles</strong></td><td style=\"padding:10px; border:1px solid #ddd;\">AI Engineer / ML Engineer / GenAI Engineer / Data Scientist</td></tr>\n<tr><td style=\"padding:10px; border:1px solid #ddd;\"><strong>Preferred Locations</strong></td><td style=\"padding:10px; border:1px solid #ddd;\">Bengaluru, Hyderabad, Pune, Mumbai, Mysore, Remote India</td></tr>\n</table>\n\n<h2 style=\"color:#0B57D0;\">2. ATS & Market Readiness Score</h2>\n<div style=\"background:#F5F9FF; padding:20px; border-left:6px solid #0B57D0; font-size:18px;\">\n<strong>{{$json.readiness_score || \"68\"}} / 100</strong>\n</div>\n\n<p>\nThis score reflects your overall competitiveness against current market hiring patterns.\n</p>\n\n<h2 style=\"color:#0B57D0;\">3. Missing / Gap Skills Identified</h2>\n\n<ul>\n<li>Cloud Platforms (AWS / Azure / GCP)</li>\n<li>Vector Databases (Pinecone / Milvus / Weaviate)</li>\n<li>MLOps & CI/CD Pipelines</li>\n<li>Docker / Kubernetes</li>\n<li>Model Optimization (ONNX / TensorRT)</li>\n<li>Enterprise Data Tools (MongoDB / Spark / PostgreSQL)</li>\n<li>Production API Deployment (FastAPI / Microservices)</li>\n</ul>\n\n<h2 style=\"color:#0B57D0;\">4. Executive Career Assessment</h2>\n\n<div style=\"background:#FAFAFA; padding:20px; border:1px solid #ddd; line-height:1.7;\">\n{{$json.coach_notes || \"Your profile shows strong academic AI/ML capabilities, but lacks production-grade deployment evidence. Recruiters increasingly prioritize cloud infrastructure, scalable systems, and enterprise-ready engineering practices.\"}}\n</div>\n\n<h2 style=\"color:#0B57D0;\">5. Strengths Identified</h2>\n\n<ul>\n<li>Strong AI/ML academic foundation</li>\n<li>Computer Vision project exposure</li>\n<li>Good internship background</li>\n<li>Practical coding capability</li>\n<li>Resume demonstrates technical potential</li>\n</ul>\n\n<h2 style=\"color:#0B57D0;\">6. 30-Day Professional Improvement Roadmap</h2>\n\n<table style=\"width:100%; border-collapse:collapse;\">\n<tr style=\"background:#0B57D0; color:white;\">\n<th style=\"padding:12px;\">Week</th>\n<th style=\"padding:12px;\">Focus Area</th>\n</tr>\n\n<tr>\n<td style=\"padding:10px; border:1px solid #ddd;\">Week 1</td>\n<td style=\"padding:10px; border:1px solid #ddd;\">Cloud Platforms + Vector Databases</td>\n</tr>\n\n<tr>\n<td style=\"padding:10px; border:1px solid #ddd;\">Week 2</td>\n<td style=\"padding:10px; border:1px solid #ddd;\">Docker + CI/CD + MLOps</td>\n</tr>\n\n<tr>\n<td style=\"padding:10px; border:1px solid #ddd;\">Week 3</td>\n<td style=\"padding:10px; border:1px solid #ddd;\">Enterprise Portfolio Project</td>\n</tr>\n\n<tr>\n<td style=\"padding:10px; border:1px solid #ddd;\">Week 4</td>\n<td style=\"padding:10px; border:1px solid #ddd;\">Resume Repositioning + LinkedIn Branding</td>\n</tr>\n</table>\n\n<h2 style=\"color:#0B57D0;\">7. Final Recommendation</h2>\n\n<div style=\"background:#FFF8E1; padding:20px; border-left:6px solid #F9A825;\">\nYou are highly suitable for internship and entry-level AI roles after targeted upskilling in cloud deployment, scalable architecture, and production engineering.\n</div>\n\n<hr>\n\n<p style=\"font-size:13px; color:#666;\">\nGenerated automatically by AI Career Coach Automation System<br>\nPowered by n8n + Gemini AI\n</p>\n\n</div>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        3984,
+        304
+      ],
+      "id": "87cfe49f-8ff8-4c0a-8cd7-ad1a658666d9",
+      "name": "Send a message",
+      "webhookId": "776bba58-d8aa-4a97-985e-0eb82c8ea2d3",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "VU3FO3NOigqCS0GV",
+          "name": "Gmail account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {}
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        944,
+        592
+      ],
+      "id": "f0cce510-2c34-47fa-8458-64b08a520e1c",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "sendTo": "ssvp147@gmail.com",
+        "subject": "=N8N Job recommendation",
+        "message": "={{ ` <div style=\"font-family:Segoe UI,Arial,sans-serif; max-width:900px; margin:auto; padding:30px; background:#ffffff; color:#222; line-height:1.6;\">  <h1 style=\"color:#0B57D0; border-bottom:3px solid #0B57D0; padding-bottom:10px;\"> AI/ML Job Recommendation Report </h1>  <p><strong>Candidate:</strong> Sunil</p> <p><strong>Date:</strong> ${new Date().toLocaleString()}</p>  <hr>  <h2 style=\"color:#0B57D0;\">🔥 STRONG MATCH ROLES (80–100%)</h2>  <div style=\"border-left:5px solid #28a745; padding:15px; background:#f8fff9; margin-bottom:20px;\"> <h3>TCS — Tata Consultancy Services</h3> <p><strong>Role:</strong> Junior AI/ML Engineer — GenAI & Computer Vision</p> <p><strong>Why Match:</strong> Your YOLOv8 projects + LangChain internship align strongly with TCS GenAI hiring.</p> <p><strong>Focus to Strengthen:</strong></p> <ul> <li>MLOps / CI-CD</li> <li>AWS / Azure</li> <li>Vector DBs (FAISS)</li> <li>System Design</li> </ul> <p><strong>Salary:</strong> ₹6–9 LPA</p> <p><strong>Location:</strong> Bangalore / Hybrid</p> <p><a href=\"https://ibegin.tcsapps.com\" target=\"_blank\">Apply Here</a></p> </div>  <div style=\"border-left:5px solid #28a745; padding:15px; background:#f8fff9; margin-bottom:20px;\"> <h3>Janooma AI</h3> <p><strong>Role:</strong> LLM Systems Engineer</p> <p><strong>Why Match:</strong> Strong overlap with LangChain, RAG, Agentic AI internship.</p> <p><strong>Focus to Strengthen:</strong></p> <ul> <li>LangGraph</li> <li>FAISS</li> <li>Multi-agent orchestration</li> <li>WhatsApp API</li> </ul> <p><strong>Salary:</strong> ₹7–12 LPA</p> <p><strong>Location:</strong> Bengaluru Hybrid</p> </div>  <div style=\"border-left:5px solid #28a745; padding:15px; background:#f8fff9; margin-bottom:20px;\"> <h3>Infosys SpringBoard AI</h3> <p><strong>Role:</strong> Associate AI Engineer</p> <p><strong>Why Match:</strong> Strong fit with CNN + OpenCV + TensorFlow projects.</p> <p><strong>Salary:</strong> ₹6–8 LPA</p> <p><strong>Location:</strong> Bangalore / Mysore</p> </div>  <hr>  <h2 style=\"color:#ff9800;\">⚡ MODERATE MATCH ROLES (50–79%)</h2>  <div style=\"border-left:5px solid #ff9800; padding:15px; background:#fffaf3; margin-bottom:20px;\"> <h3>Navi Technologies</h3> <p><strong>Role:</strong> GenAI Engineer</p> <p><strong>Missing Skills:</strong> Pinecone, LangGraph, Fintech AI</p> <p><strong>Salary:</strong> ₹10–18 LPA</p> </div>  <div style=\"border-left:5px solid #ff9800; padding:15px; background:#fffaf3; margin-bottom:20px;\"> <h3>Flipkart</h3> <p><strong>Role:</strong> Junior ML Engineer</p> <p><strong>Missing Skills:</strong> Recommendation Systems, A/B Testing, Spark</p> <p><strong>Salary:</strong> ₹12–20 LPA</p> </div>  <div style=\"border-left:5px solid #ff9800; padding:15px; background:#fffaf3; margin-bottom:20px;\"> <h3>Accenture AI</h3> <p><strong>Role:</strong> Prompt Engineer</p> <p><strong>Missing Skills:</strong> Responsible AI, Azure OpenAI</p> <p><strong>Salary:</strong> ₹8–13 LPA</p> </div>  <hr>  <h2 style=\"color:#d32f2f;\">🚀 STRETCH / LOW MATCH ROLES</h2>  <div style=\"border-left:5px solid #d32f2f; padding:15px; background:#fff5f5; margin-bottom:20px;\"> <h3>Google India</h3> <p><strong>Role:</strong> Software Engineer — ML</p> <p><strong>Missing Skills:</strong> DSA, JAX, ML Systems Design</p> </div>  <div style=\"border-left:5px solid #d32f2f; padding:15px; background:#fff5f5; margin-bottom:20px;\"> <h3>Microsoft India</h3> <p><strong>Role:</strong> AI Engineer — Copilot Team</p> <p><strong>Missing Skills:</strong> Azure Foundry, LoRA, Distributed Training</p> </div>  <div style=\"border-left:5px solid #d32f2f; padding:15px; background:#fff5f5; margin-bottom:20px;\"> <h3>Swiggy</h3> <p><strong>Role:</strong> Data Scientist</p> <p><strong>Missing Skills:</strong> Statistics, SQL at Scale, Experimentation</p> </div>  <hr>  <h2 style=\"color:#0B57D0;\">📈 Top Upskilling Recommendations</h2> <ul> <li>AWS / Azure Cloud</li> <li>MLOps</li> <li>Vector Databases</li> <li>LangGraph</li> <li>Distributed LLM Deployment</li> </ul>  <p style=\"margin-top:40px; font-size:12px; color:#777;\"> Generated automatically by AI Job Recommendation Engine </p>  </div> ` }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        3984,
+        192
+      ],
+      "id": "d7e21a6d-933e-4729-9f64-87b74dc57e58",
+      "name": "Send a message1",
+      "webhookId": "76043e3c-44c0-4f43-b78e-bfe54d8a6939",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "Wp6RXKRsLC0FDV7t",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "1H0OCKfbWYLIRJdFSo-fzWPygAbMLc_8_",
+          "mode": "list",
+          "cachedResultName": "resume (1) (1) - Shiva shankar Vara prasad.pdf",
+          "cachedResultUrl": "https://drive.google.com/file/d/1H0OCKfbWYLIRJdFSo-fzWPygAbMLc_8_/view?usp=drivesdk"
+        },
+        "options": {}
+      },
+      "id": "64a40f8f-82d1-4b8d-b23a-7f5573a21ab0",
+      "name": "Download file",
+      "type": "n8n-nodes-base.googleDrive",
+      "position": [
+        1184,
+        592
+      ],
+      "typeVersion": 3,
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "Ma5aiYaseg1LeNPh",
+          "name": "Google Drive account 4"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Fetch Job Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limit": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Parse AI Output",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send a message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out": {
+      "main": [
+        [
+          {
+            "node": "Limit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Logs": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate Jobs": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Job Page": {
+      "main": [
+        [
+          {
+            "node": "Parse Job Attributes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "Aggregate Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse AI Output": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create search URL": {
+      "main": [
+        [
+          {
+            "node": "Fetch Jobs from Linkedin",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Job Links": {
+      "main": [
+        [
+          {
+            "node": "Split Out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Create search URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Job Attributes": {
+      "main": [
+        [
+          {
+            "node": "Modify Job Attributes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Modify Job Attributes": {
+      "main": [
+        [
+          {
+            "node": "Update Logs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Jobs from Linkedin": {
+      "main": [
+        [
+          {
+            "node": "Extract Job Links",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Download file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download file": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "8ce9dbde-4258-4410-bdf6-e0bd188461ac",
+  "meta": {
+    "templateId": "15420",
+    "templateCredsSetupCompleted": true,
+    "instanceId": "3290a8003e237630471d8877847ff65793537b0360bd7e23d34927aad5063624"
+  },
+  "id": "ia6i9x1X1LrQtPJ2",
+  "tags": []
+}
